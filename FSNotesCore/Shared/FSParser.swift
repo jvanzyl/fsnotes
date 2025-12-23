@@ -28,7 +28,7 @@ class FSParser {
             [^
                 \s          # no whitespace
                 \#          # no hashes
-                ,?!"`';:\.   # no punctuation
+                ,?!"`';\.   # no punctuation (colon allowed for tags like #1:1s)
                 \\          # no backslash
                 (){}\[\]    # no bracket pairs
             ]+
