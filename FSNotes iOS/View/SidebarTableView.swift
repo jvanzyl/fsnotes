@@ -20,6 +20,9 @@ class SidebarTableView: UITableView,
     private var busyTrashReloading = false
     public var viewController: ViewController?
 
+    /// Hierarchical tag structure for iOS sidebar
+    private var tagHierarchy: [TagItem] = []
+
     func numberOfSections(in tableView: UITableView) -> Int {
         return sidebar.items.count
     }
@@ -29,13 +32,21 @@ class SidebarTableView: UITableView,
     }
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        
+
         let cell = tableView.dequeueReusableCell(withIdentifier: "sidebarCell", for: indexPath) as! SidebarTableCellView
 
         guard sidebar.items.indices.contains(indexPath.section), sidebar.items[indexPath.section].indices.contains(indexPath.row) else { return cell }
 
         let sidebarItem = sidebar.items[indexPath.section][indexPath.row]
         cell.configure(sidebarItem: sidebarItem)
+
+        // Wire up disclosure button for hierarchical tags
+        if indexPath.section == 2 && sidebarItem.type == .Tag && sidebarItem.tagHasChildren {
+            cell.onDisclosureTapped = { [weak self] in
+                self?.toggleTagExpansion(at: indexPath)
+            }
+        }
+
         cell.contentView.setNeedsLayout()
         cell.contentView.layoutIfNeeded()
 
@@ -381,15 +392,68 @@ class SidebarTableView: UITableView,
 
         guard tags.count > 0, self.sidebar.items.indices.contains(2) else { return }
 
+        // Build hierarchical tag structure
+        let expandedTags = UserDefaultsManagement.expandedTags
+        tagHierarchy = TagItem.buildHierarchy(from: tags, expandedTags: expandedTags)
+
+        // Flatten for display (only showing expanded items)
+        let flatTags = TagItem.flattenAll(tagHierarchy, expandedOnly: true)
+
         var indexPaths = [IndexPath]()
-        for tag in tags {
+        for tagItem in flatTags {
             let position = self.sidebar.items[2].count
-            let element = SidebarItem(name: tag, type: .Tag)
+            let element = SidebarItem(name: tagItem.name, type: .Tag)
+            element.tagDepth = tagItem.depth
+            element.tagFullPath = tagItem.fullPath
+            element.tagHasChildren = tagItem.hasChildren
+            element.tagIsExpanded = tagItem.isExpanded
             self.sidebar.items[2].insert(element, at: position)
             indexPaths.append(IndexPath(row: position, section: 2))
         }
 
         insertRows(at: indexPaths, with: .automatic)
+    }
+
+    /// Toggle expansion state of a tag at the given index path
+    public func toggleTagExpansion(at indexPath: IndexPath) {
+        guard indexPath.section == 2,
+              sidebar.items.indices.contains(2),
+              sidebar.items[2].indices.contains(indexPath.row) else { return }
+
+        let sidebarItem = sidebar.items[2][indexPath.row]
+        guard sidebarItem.type == .Tag,
+              sidebarItem.tagHasChildren,
+              let fullPath = sidebarItem.tagFullPath else { return }
+
+        // Find the TagItem in hierarchy and toggle
+        if let tagItem = findTagItem(fullPath: fullPath, in: tagHierarchy) {
+            tagItem.isExpanded.toggle()
+
+            // Update persisted expansion state
+            var expandedTags = UserDefaultsManagement.expandedTags
+            if tagItem.isExpanded {
+                expandedTags.insert(fullPath)
+            } else {
+                expandedTags.remove(fullPath)
+            }
+            UserDefaultsManagement.expandedTags = expandedTags
+
+            // Reload tags section
+            loadAllTags()
+        }
+    }
+
+    /// Find a TagItem by its full path in the hierarchy
+    private func findTagItem(fullPath: String, in items: [TagItem]) -> TagItem? {
+        for item in items {
+            if item.fullPath == fullPath {
+                return item
+            }
+            if let found = findTagItem(fullPath: fullPath, in: item.children) {
+                return found
+            }
+        }
+        return nil
     }
 
     public func unloadAllTags() {

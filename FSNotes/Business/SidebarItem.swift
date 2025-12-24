@@ -18,7 +18,15 @@ class SidebarItem {
     var type: SidebarItemType
     public var icon: Image?
     public var tag: FSTag?
-    
+
+    // iOS hierarchical tag properties
+    #if os(iOS)
+    public var tagDepth: Int = 0
+    public var tagFullPath: String?
+    public var tagHasChildren: Bool = false
+    public var tagIsExpanded: Bool = true
+    #endif
+
     init(name: String, project: Project? = nil, type: SidebarItemType, icon: Image? = nil, tag: FSTag? = nil) {
         self.name = name
         self.project = project

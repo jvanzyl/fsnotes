@@ -154,6 +154,7 @@ public class UserDefaultsManagement {
         static let UploadKey = "uploadKey"
         static let UseTextBundleToStoreDates = "useTextBundleToStoreDates"
         static let AutocloseBrackets = "autocloseBrackets"
+        static let ExpandedTags = "expandedTags"
         static let Welcome = "welcome"
     }
 
@@ -1224,6 +1225,19 @@ public class UserDefaultsManagement {
         }
         set {
             shared?.set(newValue, forKey: Constants.InlineTags)
+        }
+    }
+
+    /// Set of tag full paths that are expanded in the iOS sidebar hierarchy
+    static var expandedTags: Set<String> {
+        get {
+            if let result = shared?.object(forKey: Constants.ExpandedTags) as? [String] {
+                return Set(result)
+            }
+            return []
+        }
+        set {
+            shared?.set(Array(newValue), forKey: Constants.ExpandedTags)
         }
     }
 
